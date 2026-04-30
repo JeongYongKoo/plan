@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>일정 관리</title>
+<style>
+:root {
+  --bg:#0d1117; --surface:#161b22; --surface2:#21262d;
+  --border:#30363d; --text:#e6edf3; --muted:#8b949e;
+  --blue:#58a6ff; --green:#3fb950; --red:#f85149; --orange:#ffa657; --purple:#bc8cff;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,'Malgun Gothic',sans-serif;font-size:14px;min-height:100vh;}
+
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;}
+header h1{font-size:17px;font-weight:700;}
+.bell-wrap{margin-left:auto;position:relative;}
+.bell-btn{background:none;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px;transition:border-color .2s;}
+.bell-btn:hover{border-color:var(--orange);}
+.bell-badge{position:absolute;top:-6px;right:-6px;background:var(--red);color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 5px;display:none;}
+
+.tab-nav{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 20px;}
+.tab-btn{padding:10px 20px;cursor:pointer;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none;font-family:inherit;transition:all .15s;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--blue);border-bottom-color:var(--blue);}
+
+.container{max-width:900px;margin:0 auto;padding:20px 16px;}
+.view{display:none;} .view.active{display:block;}
+
+.period-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:18px;}
+.period-nav button{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 14px;cursor:pointer;font-size:13px;}
+.period-nav button:hover{border-color:var(--blue);}
+.period-nav h3{font-size:15px;font-weight:600;min-width:160px;text-align:center;}
+
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:16px;}
+.form-hint{font-size:11px;color:var(--muted);margin-bottom:9px;}
+.form-row{display:flex;gap:8px;flex-wrap:wrap;}
+.form-row input,.form-row select{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 11px;font-size:13px;font-family:inherit;transition:border-color .2s;}
+.form-row input:focus,.form-row select:focus{outline:none;border-color:var(--blue);}
+.form-row input[name="name"]{flex:1;min-width:140px;}
+.btn-add{background:var(--blue);color:#0d1117;border:none;border-radius:8px;padding:7px 16px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;}
+.btn-add:hover{opacity:.85;}
+
+.item-list{display:flex;flex-direction:column;gap:8px;}
+.item-card{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:12px 14px;display:flex;align-items:center;gap:10px;transition:border-color .2s;}
+.item-card:hover{border-color:#444c56;}
+.check-box{width:20px;height:20px;border:2px solid var(--border);border-radius:5px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;transition:all .15s;}
+.check-box.checked{background:var(--green);border-color:var(--green);}
+.item-name{flex:1;font-size:13px;}
+.item-name.done{text-decoration:line-through;color:var(--muted);}
+.cat-badge{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);white-space:nowrap;}
+.pri-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.pri-high{background:var(--red);}
+.pri-mid{background:var(--orange);}
+.pri-low{background:var(--green);}
+.btn-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 6px;border-radius:4px;transition:color .15s;}
+.btn-del:hover{color:var(--red);}
+.empty-msg{color:var(--muted);text-align:center;padding:28px;font-size:13px;}
+
+/* Calendar (shared for daily & weekly) */
+.cal-header{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px;}
+.cal-head{text-align:center;font-size:11px;font-weight:600;color:var(--muted);padding:6px;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
+.cal-cell{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:7px;min-height:56px;cursor:pointer;transition:border-color .15s,background .15s;}
+.cal-cell:hover{border-color:var(--blue);}
+.cal-cell.today{border-color:var(--blue);}
+.cal-cell.day-sel{border-color:var(--purple);background:rgba(188,140,255,.1);}
+.cal-cell.week-sel{background:rgba(88,166,255,.08);border-color:#3d6b9e;}
+.cal-cell.week-sel.today{border-color:var(--blue);}
+.cal-cell.other-month{opacity:.4;}
+.cal-num{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:3px;}
+.cal-num.today-num{color:var(--blue);}
+.cal-dots{display:flex;flex-wrap:wrap;gap:2px;}
+.cal-dot{width:6px;height:6px;border-radius:50%;}
+.cal-done-dot{opacity:1;} .cal-miss-dot{opacity:.35;}
+
+/* Detail label above item list */
+.detail-lbl{font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 10px 2px;}
+
+/* Year grid (monthly view) */
+.year-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;}
+.month-cell{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:14px 8px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:74px;}
+.month-cell:hover{border-color:var(--blue);}
+.month-cell.cur-month{border-color:var(--blue);}
+.month-cell.sel-month{border-color:var(--purple);background:rgba(188,140,255,.07);}
+.month-name{font-size:15px;font-weight:600;color:var(--muted);}
+.month-cell.cur-month .month-name{color:var(--blue);}
+.month-cell.sel-month .month-name{color:var(--text);}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:200;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;max-width:460px;width:90%;max-height:80vh;overflow-y:auto;}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:5px;}
+.modal-sub{color:var(--muted);font-size:13px;margin-bottom:16px;}
+.modal-section{display:none;margin-bottom:14px;}
+.modal-section.visible{display:block;}
+.modal-section-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:7px;}
+.modal-item{background:var(--surface2);border-radius:7px;padding:9px 12px;display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px;}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;}
+.btn-modal{border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;}
+.btn-dismiss{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+.btn-goto{background:var(--blue);color:#0d1117;}
+.all-good{color:var(--green);text-align:center;padding:14px;font-size:13px;}
+.modal-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+.modal-tab{background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:5px;}
+.modal-tab:hover{border-color:var(--blue);color:var(--text);}
+.modal-tab.active{background:var(--blue);border-color:var(--blue);color:#0d1117;}
+.modal-tab .tab-cnt{background:rgba(0,0,0,.2);border-radius:10px;padding:0 5px;font-size:11px;}
+.modal-tab.active .tab-cnt{background:rgba(0,0,0,.25);}
+
+@media(max-width:600px){
+  .year-grid{grid-template-columns:repeat(3,1fr);}
+  .container{padding:16px 10px;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📅 일정 관리</h1>
+  <div class="bell-wrap">
+    <button class="bell-btn" onclick="openMissedModal()">🔔 미실행 <span class="bell-badge" id="bellBadge"></span></button>
+  </div>
+</header>
+
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('daily')">일간</button>
+  <button class="tab-btn"        onclick="switchTab('weekly')">주간</button>
+  <button class="tab-btn"        onclick="switchTab('monthly')">월간</button>
+</div>
+
+<!-- MISSED MODAL -->
+<div class="modal-overlay" id="missedModal">
+  <div class="modal">
+    <div class="modal-title">⚠️ 미실행 항목 알림</div>
+    <div class="modal-sub" id="missedSub"></div>
+    <div id="missedBody"></div>
+    <div class="modal-actions">
+      <button class="btn-modal btn-dismiss" onclick="closeMissedModal()">확인</button>
+      <button class="btn-modal btn-goto"    onclick="gotoDaily()">오늘 일간으로</button>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- DAILY VIEW: month calendar, click a day, items below -->
+  <div class="view active" id="view-daily">
+    <div class="period-nav">
+      <button onclick="moveDailyMonth(-1)">◀</button>
+      <h3 id="dailyTitle"></h3>
+      <button onclick="moveDailyMonth(1)">▶</button>
+    </div>
+    <div class="form-card">
+      <div class="form-hint">추가한 항목은 오늘부터 매일 표시됩니다.</div>
+      <div class="form-row">
+        <input name="name" id="d-name" type="text" placeholder="오늘 할 일" onkeydown="if(event.key==='Enter')addDaily()">
+        <select id="d-cat"><option value="업무">💼 업무</option><option value="건강">💪 건강</option><option value="학습">📚 학습</option><option value="개인">🏠 개인</option><option value="기타">📌 기타</option></select>
+        <select id="d-pri"><option value="high">🔴 높음</option><option value="mid" selected>🟡 보통</option><option value="low">🟢 낮음</option></select>
+        <button class="btn-add" onclick="addDaily()">추가</button>
+      </div>
+    </div>
+    <div class="cal-header" id="d-cal-hdr"></div>
+    <div class="cal-grid"   id="d-cal-grid"></div>
+    <div class="detail-lbl" id="d-lbl"></div>
+    <div class="item-list"  id="daily-list"></div>
+  </div>
+
+  <!-- WEEKLY VIEW: month calendar, click a day → selects its week, items below -->
+  <div class="view" id="view-weekly">
+    <div class="period-nav">
+      <button onclick="moveWeeklyMonth(-1)">◀</button>
+      <h3 id="weeklyTitle"></h3>
+      <button onclick="moveWeeklyMonth(1)">▶</button>
+    </div>
+    <div class="form-card">
+      <div class="form-hint">추가한 항목은 이번 주부터 매주 표시됩니다.</div>
+      <div class="form-row">
+        <input name="name" id="w-name" type="text" placeholder="이번 주 할 일" onkeydown="if(event.key==='Enter')addWeekly()">
+        <select id="w-cat"><option value="업무">💼 업무</option><option value="건강">💪 건강</option><option value="학습">📚 학습</option><option value="개인">🏠 개인</option><option value="기타">📌 기타</option></select>
+        <select id="w-pri"><option value="high">🔴 높음</option><option value="mid" selected>🟡 보통</option><option value="low">🟢 낮음</option></select>
+        <button class="btn-add" onclick="addWeekly()">추가</button>
+      </div>
+    </div>
+    <div class="cal-header" id="w-cal-hdr"></div>
+    <div class="cal-grid"   id="w-cal-grid"></div>
+    <div class="detail-lbl" id="w-lbl"></div>
+    <div class="item-list"  id="weekly-list"></div>
+  </div>
+
+  <!-- MONTHLY VIEW: year grid (12 months), click a month, items below -->
+  <div class="view" id="view-monthly">
+    <div class="period-nav">
+      <button onclick="moveYear(-1)">◀</button>
+      <h3 id="monthlyTitle"></h3>
+      <button onclick="moveYear(1)">▶</button>
+    </div>
+    <div class="form-card">
+      <div class="form-hint">추가한 항목은 이번 달부터 매달 표시됩니다.</div>
+      <div class="form-row">
+        <input name="name" id="m-name" type="text" placeholder="이번 달 할 일" onkeydown="if(event.key==='Enter')addMonthly()">
+        <select id="m-cat"><option value="업무">💼 업무</option><option value="건강">💪 건강</option><option value="학습">📚 학습</option><option value="개인">🏠 개인</option><option value="기타">📌 기타</option></select>
+        <select id="m-pri"><option value="high">🔴 높음</option><option value="mid" selected>🟡 보통</option><option value="low">🟢 낮음</option></select>
+        <button class="btn-add" onclick="addMonthly()">추가</button>
+      </div>
+    </div>
+    <div class="year-grid"  id="year-grid"></div>
+    <div class="detail-lbl" id="m-lbl"></div>
+    <div class="item-list"  id="monthly-items"></div>
+  </div>
+
+</div>
+
+<script>
+// ─── Storage ───
+const SK={items:'sched_items',logD:'sched_logs_daily',logW:'sched_logs_weekly',logM:'sched_logs_monthly'};
+let items=JSON.parse(localStorage.getItem(SK.items)||'[]');
+let logD =JSON.parse(localStorage.getItem(SK.logD) ||'{}');
+let logW =JSON.parse(localStorage.getItem(SK.logW) ||'{}');
+let logM =JSON.parse(localStorage.getItem(SK.logM) ||'{}');
+function saveItems(){localStorage.setItem(SK.items,JSON.stringify(items));}
+function saveLogD(){localStorage.setItem(SK.logD,JSON.stringify(logD));}
+function saveLogW(){localStorage.setItem(SK.logW,JSON.stringify(logW));}
+function saveLogM(){localStorage.setItem(SK.logM,JSON.stringify(logM));}
+
+// ─── Date helpers ───
+function fmt(d){return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
+function fmtM(d){return `${d.getFullYear()}-${p(d.getMonth()+1)}`;}
+function p(n){return String(n).padStart(2,'0');}
+function dateFromStr(s){return new Date(s+'T00:00:00');}
+function addDays(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r;}
+function weekKey(d){
+  const t=new Date(d);t.setHours(0,0,0,0);
+  t.setDate(t.getDate()+3-(t.getDay()+6)%7);
+  const w=new Date(t.getFullYear(),0,4);
+  return `${t.getFullYear()}-W${String(1+Math.round(((t-w)/86400000-3+(w.getDay()+6)%7)/7)).padStart(2,'0')}`;
+}
+function weekMonday(d){const r=new Date(d);r.setHours(0,0,0,0);r.setDate(r.getDate()-((r.getDay()+6)%7));return r;}
+
+const today=new Date();today.setHours(0,0,0,0);
+const WDAYS=['월','화','수','목','금','토','일'];
+const CAT_E={'업무':'💼','건강':'💪','학습':'📚','개인':'🏠','기타':'📌'};
+const PRI_L={high:'높음',mid:'보통',low:'낮음'};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function priDot(pri){return `<span class="pri-dot pri-${pri}" title="${PRI_L[pri]}"></span>`;}
+
+function dotHtml(done,total){
+  if(!total) return '';
+  if(done===total) return `<div class="cal-dot pri-low cal-done-dot"></div>`;
+  if(done>0)       return `<div class="cal-dot pri-mid cal-done-dot"></div>`;
+  return `<div class="cal-dot pri-high cal-miss-dot"></div>`;
+}
+
+// ─── Visibility ───
+function visibleForDay(it,d){const ds=fmt(d);return it.startDate<=ds&&(!it.deletedDate||it.deletedDate>ds);}
+function visibleForWeek(it,d){const wk=weekKey(d);return weekKey(dateFromStr(it.startDate))<=wk&&(!it.deletedDate||weekKey(dateFromStr(it.deletedDate))>wk);}
+function visibleForMonth(it,d){const mk=fmtM(d);return fmtM(dateFromStr(it.startDate))<=mk&&(!it.deletedDate||fmtM(dateFromStr(it.deletedDate))>mk);}
+function softDelete(id){const it=items.find(x=>x.id===id);if(!it)return;it.deletedDate=fmt(today);saveItems();}
+
+// ─── Item card HTML ───
+function itemCardHtml(it,done,toggleFn,delFn){
+  return `<div class="item-card">
+    ${priDot(it.pri)}
+    <div class="check-box ${done?'checked':''}" onclick="${toggleFn}('${it.id}')">${done?'✓':''}</div>
+    <span class="item-name ${done?'done':''}">${esc(it.name)}</span>
+    <span class="cat-badge">${CAT_E[it.cat]||''} ${esc(it.cat)}</span>
+    <button class="btn-del" onclick="${delFn}('${it.id}')">✕</button>
+  </div>`;
+}
+
+// ─── State ───
+let curDay         = new Date(today);
+let curDayCalMonth = new Date(today.getFullYear(),today.getMonth(),1);
+let curWeek        = new Date(today);
+let curWeekCalMonth= new Date(today.getFullYear(),today.getMonth(),1);
+let curMonth       = new Date(today.getFullYear(),today.getMonth(),1);
+let curYear        = today.getFullYear();
+
+// ─── DAILY ───
+function addDaily(){
+  const name=document.getElementById('d-name').value.trim();
+  if(!name){document.getElementById('d-name').focus();return;}
+  items.push({id:uid(),name,cat:document.getElementById('d-cat').value,pri:document.getElementById('d-pri').value,type:'daily',startDate:fmt(today),deletedDate:null});
+  document.getElementById('d-name').value='';
+  saveItems();renderDaily();
+}
+function toggleDailyLog(id){
+  const ds=fmt(curDay);
+  if(!logD[ds])logD[ds]={};
+  if(logD[ds][id])delete logD[ds][id];else logD[ds][id]=true;
+  saveLogD();renderDaily();updateBadge();
+}
+function delDailyItem(id){softDelete(id);renderDaily();updateBadge();}
+function moveDailyMonth(n){curDayCalMonth=new Date(curDayCalMonth.getFullYear(),curDayCalMonth.getMonth()+n,1);renderDaily();}
+function selectDay(ds){
+  curDay=dateFromStr(ds);
+  curDayCalMonth=new Date(curDay.getFullYear(),curDay.getMonth(),1);
+  renderDaily();
+}
+
+function renderDaily(){
+  const y=curDayCalMonth.getFullYear(),m=curDayCalMonth.getMonth();
+  const selStr=fmt(curDay),todayStr=fmt(today);
+  document.getElementById('dailyTitle').textContent=`${y}년 ${m+1}월`;
+  document.getElementById('d-cal-hdr').innerHTML=WDAYS.map(d=>`<div class="cal-head">${d}</div>`).join('');
+
+  const firstDow=(new Date(y,m,1).getDay()+6)%7;
+  const lastDay=new Date(y,m+1,0).getDate();
+
+  function cell(ds,dayNum,other){
+    const pd=dateFromStr(ds),isT=ds===todayStr,isSel=ds===selStr;
+    const vis=items.filter(it=>it.type==='daily'&&visibleForDay(it,pd));
+    const lg=logD[ds]||{};
+    const dot=dotHtml(vis.filter(it=>!!lg[it.id]).length,vis.length);
+    return `<div class="cal-cell ${other?'other-month':''} ${isT?'today':''} ${isSel?'day-sel':''}" onclick="selectDay('${ds}')">
+      <div class="cal-num ${isT?'today-num':''}">${dayNum}</div>
+      <div class="cal-dots">${dot}</div>
+    </div>`;
+  }
+
+  let html='';
+  for(let i=0;i<firstDow;i++){const pd=new Date(y,m,1-firstDow+i);html+=cell(fmt(pd),pd.getDate(),true);}
+  for(let d=1;d<=lastDay;d++)html+=cell(`${y}-${p(m+1)}-${p(d)}`,d,false);
+  const tot=firstDow+lastDay;
+  for(let i=1;i<=(7-tot%7)%7;i++){const nd=new Date(y,m+1,i);html+=cell(fmt(nd),i,true);}
+  document.getElementById('d-cal-grid').innerHTML=html;
+
+  const wd=['일','월','화','수','목','금','토'][curDay.getDay()];
+  const isToday_=selStr===todayStr;
+  document.getElementById('d-lbl').textContent=`${curDay.getMonth()+1}월 ${curDay.getDate()}일 (${wd})${isToday_?' — 오늘':''}`;
+
+  const vis=items.filter(it=>it.type==='daily'&&visibleForDay(it,curDay));
+  const el=document.getElementById('daily-list');
+  if(!vis.length){el.innerHTML=`<div class="empty-msg">이 날 항목이 없습니다.<br>위 폼으로 추가하세요.</div>`;return;}
+  const lg=logD[selStr]||{};
+  el.innerHTML=vis.map(it=>itemCardHtml(it,!!lg[it.id],'toggleDailyLog','delDailyItem')).join('');
+}
+
+// ─── WEEKLY ───
+function addWeekly(){
+  const name=document.getElementById('w-name').value.trim();
+  if(!name){document.getElementById('w-name').focus();return;}
+  items.push({id:uid(),name,cat:document.getElementById('w-cat').value,pri:document.getElementById('w-pri').value,type:'weekly',startDate:fmt(today),deletedDate:null});
+  document.getElementById('w-name').value='';
+  saveItems();renderWeekly();
+}
+function toggleWeeklyLog(id){
+  const wk=weekKey(curWeek);
+  if(!logW[wk])logW[wk]={};
+  if(logW[wk][id])delete logW[wk][id];else logW[wk][id]=true;
+  saveLogW();renderWeekly();updateBadge();
+}
+function delWeeklyItem(id){softDelete(id);renderWeekly();updateBadge();}
+function moveWeeklyMonth(n){curWeekCalMonth=new Date(curWeekCalMonth.getFullYear(),curWeekCalMonth.getMonth()+n,1);renderWeekly();}
+function selectWeek(ds){
+  curWeek=dateFromStr(ds);
+  curWeekCalMonth=new Date(curWeek.getFullYear(),curWeek.getMonth(),1);
+  renderWeekly();
+}
+
+function renderWeekly(){
+  const y=curWeekCalMonth.getFullYear(),m=curWeekCalMonth.getMonth();
+  const selWk=weekKey(curWeek),todayStr=fmt(today);
+  document.getElementById('weeklyTitle').textContent=`${y}년 ${m+1}월`;
+  document.getElementById('w-cal-hdr').innerHTML=WDAYS.map(d=>`<div class="cal-head">${d}</div>`).join('');
+
+  const firstDow=(new Date(y,m,1).getDay()+6)%7;
+  const lastDay=new Date(y,m+1,0).getDate();
+
+  function cell(ds,dayNum,other){
+    const pd=dateFromStr(ds),isT=ds===todayStr;
+    const wk=weekKey(pd),isSel=wk===selWk;
+    const vis=items.filter(it=>it.type==='weekly'&&visibleForWeek(it,pd));
+    const lg=logW[wk]||{};
+    const dot=dotHtml(vis.filter(it=>!!lg[it.id]).length,vis.length);
+    return `<div class="cal-cell ${other?'other-month':''} ${isT?'today':''} ${isSel?'week-sel':''}" onclick="selectWeek('${ds}')">
+      <div class="cal-num ${isT?'today-num':''}">${dayNum}</div>
+      <div class="cal-dots">${dot}</div>
+    </div>`;
+  }
+
+  let html='';
+  for(let i=0;i<firstDow;i++){const pd=new Date(y,m,1-firstDow+i);html+=cell(fmt(pd),pd.getDate(),true);}
+  for(let d=1;d<=lastDay;d++)html+=cell(`${y}-${p(m+1)}-${p(d)}`,d,false);
+  const tot=firstDow+lastDay;
+  for(let i=1;i<=(7-tot%7)%7;i++){const nd=new Date(y,m+1,i);html+=cell(fmt(nd),i,true);}
+  document.getElementById('w-cal-grid').innerHTML=html;
+
+  const mon=weekMonday(curWeek);
+  document.getElementById('w-lbl').textContent=`${mon.getMonth()+1}월 ${mon.getDate()}일 주`;
+
+  const wk=weekKey(curWeek);
+  const vis=items.filter(it=>it.type==='weekly'&&visibleForWeek(it,curWeek));
+  const lg=logW[wk]||{};
+  const el=document.getElementById('weekly-list');
+  if(!vis.length){el.innerHTML=`<div class="empty-msg">이 주 항목이 없습니다.<br>위 폼으로 추가하세요.</div>`;return;}
+  el.innerHTML=vis.map(it=>itemCardHtml(it,!!lg[it.id],'toggleWeeklyLog','delWeeklyItem')).join('');
+}
+
+// ─── MONTHLY ───
+function addMonthly(){
+  const name=document.getElementById('m-name').value.trim();
+  if(!name){document.getElementById('m-name').focus();return;}
+  items.push({id:uid(),name,cat:document.getElementById('m-cat').value,pri:document.getElementById('m-pri').value,type:'monthly',startDate:fmt(today),deletedDate:null});
+  document.getElementById('m-name').value='';
+  saveItems();renderMonthly();
+}
+function toggleMonthlyLog(id){
+  const mk=fmtM(curMonth);
+  if(!logM[mk])logM[mk]={};
+  if(logM[mk][id])delete logM[mk][id];else logM[mk][id]=true;
+  saveLogM();renderMonthly();updateBadge();
+}
+function delMonthlyItem(id){softDelete(id);renderMonthly();updateBadge();}
+function moveYear(n){curYear+=n;renderMonthly();}
+function selectMonth(mk){
+  curMonth=dateFromStr(mk+'-01');
+  curYear=curMonth.getFullYear();
+  renderMonthly();
+}
+
+function renderMonthly(){
+  document.getElementById('monthlyTitle').textContent=`${curYear}년`;
+  const selMk=fmtM(curMonth),curMk=fmtM(today);
+
+  let yearHtml='';
+  for(let m=0;m<12;m++){
+    const md=new Date(curYear,m,1),mk=fmtM(md);
+    const isCur=mk===curMk,isSel=mk===selMk;
+    const vis=items.filter(it=>it.type==='monthly'&&visibleForMonth(it,md));
+    const lg=logM[mk]||{};
+    const done=vis.filter(it=>!!lg[it.id]).length;
+    const dot=dotHtml(done,vis.length);
+    yearHtml+=`<div class="month-cell ${isCur?'cur-month':''} ${isSel?'sel-month':''}" onclick="selectMonth('${mk}')">
+      <div class="month-name">${m+1}월</div>
+      <div class="cal-dots" style="justify-content:center">${dot}</div>
+    </div>`;
+  }
+  document.getElementById('year-grid').innerHTML=yearHtml;
+
+  document.getElementById('m-lbl').textContent=`${curMonth.getFullYear()}년 ${curMonth.getMonth()+1}월`;
+  const mk=fmtM(curMonth);
+  const vis=items.filter(it=>it.type==='monthly'&&visibleForMonth(it,curMonth));
+  const lg=logM[mk]||{};
+  const el=document.getElementById('monthly-items');
+  if(!vis.length){el.innerHTML=`<div class="empty-msg">이 달 항목이 없습니다.<br>위 폼으로 추가하세요.</div>`;return;}
+  el.innerHTML=vis.map(it=>itemCardHtml(it,!!lg[it.id],'toggleMonthlyLog','delMonthlyItem')).join('');
+}
+
+// ─── MISSED MODAL ───
+function getMissed(){
+  const result={daily:[],weekly:[],monthly:[]};
+  const yd=addDays(today,-1);
+  [[today,'오늘'],[yd,'어제']].forEach(([d,label])=>{
+    const ds=fmt(d),lg=logD[ds]||{};
+    items.filter(it=>it.type==='daily'&&visibleForDay(it,d)).forEach(it=>{
+      if(!lg[it.id])result.daily.push({...it,period:`${label} 일간`});
+    });
+  });
+  [[today,'이번주'],[addDays(today,-7),'지난주']].forEach(([d,label])=>{
+    const wk=weekKey(d),lg=logW[wk]||{};
+    items.filter(it=>it.type==='weekly'&&visibleForWeek(it,d)).forEach(it=>{
+      if(!lg[it.id])result.weekly.push({...it,period:`${label} 주간`});
+    });
+  });
+  const lm=new Date(today.getFullYear(),today.getMonth()-1,1);
+  [[today,'이번달'],[lm,`${lm.getMonth()+1}월`]].forEach(([d,label])=>{
+    const mk=fmtM(d),lg=logM[mk]||{};
+    items.filter(it=>it.type==='monthly'&&visibleForMonth(it,d)).forEach(it=>{
+      if(!lg[it.id])result.monthly.push({...it,period:`${label} 월간`});
+    });
+  });
+  return result;
+}
+
+function updateBadge(){
+  const m=getMissed(),total=m.daily.length+m.weekly.length+m.monthly.length;
+  const b=document.getElementById('bellBadge');
+  if(total){b.textContent=total;b.style.display='block';}else{b.style.display='none';}
+}
+
+let missedFilterTab='all';
+function openMissedModal(){missedFilterTab='all';renderMissedModal();document.getElementById('missedModal').classList.add('open');}
+
+function renderMissedModal(){
+  const m=getMissed(),total=m.daily.length+m.weekly.length+m.monthly.length;
+  document.getElementById('missedSub').textContent=total?`총 ${total}개 항목이 미완료 상태입니다.`:'모든 항목을 완료했습니다! 🎉';
+  if(!total){document.getElementById('missedBody').innerHTML=`<div class="all-good">✅ 미실행 항목 없음</div>`;return;}
+  const tabs=[{key:'all',label:'전체',cnt:total},{key:'daily',label:'일간',cnt:m.daily.length},{key:'weekly',label:'주간',cnt:m.weekly.length},{key:'monthly',label:'월간',cnt:m.monthly.length}];
+  const tabHtml=tabs.map(t=>`<button class="modal-tab ${missedFilterTab===t.key?'active':''}" onclick="switchMissedTab('${t.key}')">${t.label} <span class="tab-cnt">${t.cnt}</span></button>`).join('');
+  const sections=[{key:'daily',title:'일간',items:m.daily},{key:'weekly',title:'주간',items:m.weekly},{key:'monthly',title:'월간',items:m.monthly}];
+  let sectHtml='';
+  sections.forEach(s=>{
+    if(!s.items.length)return;
+    const show=missedFilterTab==='all'||missedFilterTab===s.key;
+    sectHtml+=`<div class="modal-section ${show?'visible':''}" data-sec="${s.key}"><div class="modal-section-title">${s.title}</div>`;
+    s.items.forEach(it=>{sectHtml+=`<div class="modal-item">${priDot(it.pri)}<span style="flex:1">${esc(it.name)}</span><span class="cat-badge">${CAT_E[it.cat]||''} ${esc(it.cat)}</span><span style="font-size:11px;color:var(--muted)">${it.period}</span></div>`;});
+    sectHtml+='</div>';
+  });
+  document.getElementById('missedBody').innerHTML=`<div class="modal-tabs">${tabHtml}</div>${sectHtml}`;
+}
+
+function switchMissedTab(key){
+  missedFilterTab=key;
+  const labelMap={all:'전체',daily:'일간',weekly:'주간',monthly:'월간'};
+  document.querySelectorAll('.modal-tab').forEach(b=>b.classList.toggle('active',b.textContent.trim().startsWith(labelMap[key])));
+  document.querySelectorAll('.modal-section').forEach(s=>s.classList.toggle('visible',key==='all'||s.dataset.sec===key));
+}
+function closeMissedModal(){document.getElementById('missedModal').classList.remove('open');}
+function gotoDaily(){
+  closeMissedModal();switchTab('daily');
+  curDay=new Date(today);curDayCalMonth=new Date(today.getFullYear(),today.getMonth(),1);
+  renderDaily();
+}
+document.getElementById('missedModal').addEventListener('click',function(e){if(e.target===this)closeMissedModal();});
+
+// ─── TABS ───
+let currentTab='daily';
+function switchTab(tab){
+  currentTab=tab;
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',['daily','weekly','monthly'][i]===tab));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+tab).classList.add('active');
+  if(tab==='daily')   renderDaily();
+  if(tab==='weekly')  renderWeekly();
+  if(tab==='monthly') renderMonthly();
+}
+
+// ─── INIT ───
+renderDaily();updateBadge();
+const _m=getMissed();
+if(_m.daily.length+_m.weekly.length+_m.monthly.length>0) setTimeout(openMissedModal,700);
+</script>
+</body>
+</html>
